@@ -42,6 +42,14 @@ Use **Refine with AI** beside a scenario's evidence and delete actions to descri
 
 Refinement updates the library and `.feature` downloads while retaining the original reports and evidence. **Generated Playwright tests need a separate review after a refinement.** Refining wording does not run the target application again.
 
+## Live sessions
+
+Open **Sesiones en vivo** at `/sessions` and prepare a session using the default demo URL. **Abrir Chromium** opens the store in a separate window. In **Mostrar recorrido**, open CAM-01 and choose **Talla L**. The map shows the resulting **Avísame** control and the stock request. Send **prueba la M** from the timeline to observe the alternative. Use **Acceso privado** to suspend capture while signing in manually and reactivate capture after returning to the target origin.
+
+In the scenario panel, run a replay with the default fixture, then enable **Simular stock en talla L** to see a regression at the expected result. The ZIP includes the selected scenarios, their map and evidence references. Imported Gherkin from a recording stays pending until QA links an observed flow.
+
+Automatic exploration and the replay step catalog are scoped to the bundled store. The default script works without an AI account. Selecting a connected provider enables structured interpretation of the objective and ambiguous instructions. Sessions and evidence are saved in `.data/live/`. Use `npm run test:live` after installing Chromium to exercise capture, reload, replay and export.
+
 ## Application map
 
 The map opens with **All screens**, **All entities**, **Rules** and **Services** enabled. It includes recorded screens, contained and shared components, interactive elements, business rules, services and operations. Its charcoal dark mode uses a lavender accent; light mode is also available.

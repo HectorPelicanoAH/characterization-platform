@@ -1,6 +1,7 @@
 import { ThemeToggle } from "./ThemeToggle";
 import { Diagnosis } from "./Diagnosis";
 import { Library } from "./Library";
+import { LiveSessions } from "./LiveSessions";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -101,7 +102,13 @@ function readableDate(value: string) {
 }
 
 function App() {
-  const [page, setPage] = useState<"settings" | "explore" | "library" | "result" | "map">("settings");
+  const [page, setPage] = useState<"settings" | "explore" | "library" | "result" | "map" | "live">(
+    window.location.pathname === "/sessions" ? "live" : "settings",
+  );
+  useEffect(() => {
+    if (page === "live" && window.location.pathname !== "/sessions") window.history.replaceState(null, "", "/sessions");
+    if (page !== "live" && window.location.pathname === "/sessions") window.history.replaceState(null, "", "/");
+  }, [page]);
   const [mapSite, setMapSite] = useState<string>();
   const [pendingEvidence, setPendingEvidence] = useState<number>();
   const [settings, setSettings] = useState<Settings>({
@@ -318,6 +325,7 @@ function App() {
           </button>
           <button className={page==="library"?"nav-item selected":"nav-item"} onClick={()=>setPage("library")}><FolderOpen size={18}/> Local library</button>
           <button className={page==="map"?"nav-item selected":"nav-item"} onClick={()=>{setMapSite(undefined);setPage("map");}}><Network size={18}/> Application map</button>
+          <button className={page==="live"?"nav-item selected":"nav-item"} onClick={() => setPage("live")}><CircleDot size={18}/> Sesiones en vivo</button>
         </nav>
         <div className="sidebar-history">
           <div className="workspace-label">
@@ -364,7 +372,7 @@ function App() {
           <span>
             Workspace <span className="breadcrumb">/</span>{" "}
             <strong>
-              {page === "settings" ? "Settings" : page==="library" ? "Local library" : page==="map" ? "Application map" : "Characterization"}
+              {page === "settings" ? "Settings" : page==="library" ? "Local library" : page==="map" ? "Application map" : page==="live" ? "Sesiones en vivo" : "Characterization"}
             </strong>
           </span>
           <ThemeToggle />
@@ -375,7 +383,7 @@ function App() {
               : "No account connected"}
           </span>
         </header>
-        <main className={page === "map" ? "map-main" : page === "library" ? "library-main" : undefined}>
+        <main className={page === "map" ? "map-main" : page === "library" ? "library-main" : page === "live" ? "live-main" : undefined}>
           {error && (
             <div role="alert" className="alert error">
               <span>{error}</span>
@@ -395,7 +403,7 @@ function App() {
               <LoaderCircle className="spin" />
               Loading your workspace…
             </div>
-          ) : page==="map" ? <React.Suspense fallback={<p role="status">Loading application map…</p>}><ApplicationMap key={mapSite ?? "all"} initialSite={mapSite}
+          ) : page==="live" ? <LiveSessions accounts={accounts} /> : page==="map" ? <React.Suspense fallback={<p role="status">Loading application map…</p>}><ApplicationMap key={mapSite ?? "all"} initialSite={mapSite}
             onEvidence={(id,evidenceId)=>void attempt("history",async()=>{
               setRun(await api<Run>("/runs/"+id));setPendingEvidence(evidenceId);setPage("result");
             })}

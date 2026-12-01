@@ -13,6 +13,10 @@ import { collectContext } from "./context.ts";
 import { Runs } from "./runs.ts";
 import { codexModels } from "./catalog.ts";
 import { Refinements, refinementAI } from "./refinements.ts";
+import { LiveSessions } from "./live-sessions.ts";
+import { LiveStore } from "./live-store.ts";
+import { livePlanner } from "./live-planner.ts";
+import { liveRoutes } from "./live-routes.ts";
 
 export async function startServer(port = Number(process.env.PORT ?? 4320)) {
   const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -25,8 +29,18 @@ export async function startServer(port = Number(process.env.PORT ?? 4320)) {
   let catalogCache:
     { at: number; models: Awaited<ReturnType<typeof codexModels>> } | undefined;
   const app = express();
+  const live = new LiveSessions(new LiveStore(store.root), livePlanner(store, accounts));
   app.disable("x-powered-by");
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  const origins = new Set([...hosts].map(host => `http://${host}`));
+  const preview = process.env.CHARACTERIZE_PREVIEW_ORIGIN;
+  if (preview) {
+    const url = new URL(preview);
+    if (url.protocol !== "https:" || !url.hostname.endsWith("--preview.chatgpt.site"))
+      throw new Error("Expected an authenticated Cloud preview origin.");
+    hosts.add(url.host);
+    origins.add(url.origin);
+  }
   app.use((req, res, next) => {
     if (!hosts.has(req.headers.host ?? ""))
       return res.status(403).json({ error: "Host not allowed." });
@@ -39,9 +53,7 @@ export async function startServer(port = Number(process.env.PORT ?? 4320)) {
     res.setHeader("Cache-Control", "no-store");
     if (
       req.headers.origin &&
-      ![`http://127.0.0.1:${port}`, `http://localhost:${port}`].includes(
-        req.headers.origin,
-      )
+      !origins.has(req.headers.origin)
     )
       return res.status(403).json({ error: "Origin not allowed." });
     if (req.headers["x-characterize"] !== "1")
@@ -51,6 +63,7 @@ export async function startServer(port = Number(process.env.PORT ?? 4320)) {
     next();
   });
   app.use(express.json({ limit: "256kb" }));
+  const closeLiveStreams = liveRoutes(app, live);
   app.get("/api/settings", (_req, res) => res.json(store.settings()));
   app.get("/api/characterization", (_req, res) => res.json(store.characterization()));
   app.put("/api/characterization", (req, res) => res.json(store.saveCharacterization(req.body)));
@@ -278,16 +291,22 @@ export async function startServer(port = Number(process.env.PORT ?? 4320)) {
     });
     app.use(vite.middlewares);
   }
-  const server = app.listen(port, "127.0.0.1", () =>
+  const server = app.listen(port, preview ? "0.0.0.0" : "127.0.0.1", () =>
     console.log(`Characterize · http://127.0.0.1:${port}`),
   );
-  const close = async () => {
+  let closing: Promise<void> | undefined;
+  const close = () => closing ??= (async () => {
+    process.off("SIGINT", close);
+    process.off("SIGTERM", close);
+    closeLiveStreams();
+    const stopped = new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await live.close();
     runs.shutdown();
     refinements.shutdown();
     accounts.shutdown();
     await vite?.close();
-    server.close();
-  };
+    await stopped;
+  })();
   process.once("SIGINT", close);
   process.once("SIGTERM", close);
   return { server, close };
