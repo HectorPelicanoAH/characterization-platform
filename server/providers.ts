@@ -16,6 +16,7 @@ export function copilotSignInUrl(value: string): string {
 
 export function binaryFor(provider: Provider): string | undefined {
   const candidates = [
+    ...(provider === "copilot" ? [resolve("node_modules/.bin", provider)] : []),
     ...(process.env.PATH ?? "").split(":").map((dir) => join(dir, provider)),
     resolve("node_modules/.bin", provider),
     ...(provider === "codex"
